@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetPulse | Auto-Healing Cloud Monitor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+    <div class="max-w-6xl mx-auto px-6 py-8">
+        <!-- Header -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between border-b border-slate-800 pb-6 mb-8">
+            <div>
+                <div class="flex items-center gap-3">
+                    <span class="h-3 w-3 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <h1 class="text-2xl font-bold tracking-tight">NetPulse Auto-Healing Monitor</h1>
+                </div>
+                <p id="host-info" class="text-slate-400 text-sm mt-1">Memuat informasi node server...</p>
+            </div>
+            <div class="mt-4 md:mt-0 text-right">
+                <span class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Watchdog Active (5s)</span>
+                <p id="last-updated" class="font-mono text-slate-300 text-sm">--:--:--</p>
+            </div>
+        </div>
+
+        <!-- Resource Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-slate-400 text-sm font-medium">Beban CPU</span>
+                    <span id="cpu-cores" class="text-xs text-slate-500">- Cores</span>
+                </div>
+                <div id="cpu-val" class="text-3xl font-bold mb-3">0%</div>
+                <div class="w-full bg-slate-800 rounded-full h-2.5">
+                    <div id="cpu-bar" class="bg-sky-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-slate-400 text-sm font-medium">Penggunaan Memori (RAM)</span>
+                    <span id="ram-detail" class="text-xs text-slate-500">0 / 0 GB</span>
+                </div>
+                <div id="ram-val" class="text-3xl font-bold mb-3">0%</div>
+                <div class="w-full bg-slate-800 rounded-full h-2.5">
+                    <div id="ram-bar" class="bg-indigo-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-slate-400 text-sm font-medium">Penyimpanan Virtual Disk (/)</span>
+                    <span id="disk-detail" class="text-xs text-slate-500">0 / 0 GB</span>
+                </div>
+                <div id="disk-val" class="text-3xl font-bold mb-3">0%</div>
+                <div class="w-full bg-slate-800 rounded-full h-2.5">
+                    <div id="disk-bar" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Services & Endpoint Uptime -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+                <h2 class="text-lg font-semibold mb-4">Daemon & System Services</h2>
+                <div id="services-list" class="space-y-3"></div>
+            </div>
+
+            <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-6">
+                <h2 class="text-lg font-semibold mb-4">HTTP Uptime & Latency Probe</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-slate-400">
+                                <th class="pb-3">Target Layanan</th>
+                                <th class="pb-3">Status</th>
+                                <th class="pb-3 text-right">Latency</th>
+                            </tr>
+                        </thead>
+                        <tbody id="endpoints-table" class="divide-y divide-slate-800"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Auto-Healing Incident Log -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold">Auto-Healing & Incident Log</h2>
+                <span class="text-xs text-slate-400">Otomatis me-restart layanan yang mati</span>
+            </div>
+            <div id="incident-list" class="space-y-2 text-sm">
+                <p class="text-slate-500 italic">Belum ada insiden layanan mati tercatat. Semua sistem sehat.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function fetchMetrics() {
+            try {
+                const res = await fetch('/api/metrics');
+                const data = await res.json();
+
+                document.getElementById('host-info').textContent = `Host: ${data.hostname} | Kernel: ${data.os} | Boot: ${data.boot_time}`;
+                document.getElementById('last-updated').textContent = data.timestamp;
+
+                document.getElementById('cpu-val').textContent = `${data.cpu_percent}%`;
+                document.getElementById('cpu-cores').textContent = `${data.cpu_cores} vCPU`;
+                document.getElementById('cpu-bar').style.width = `${data.cpu_percent}%`;
+
+                document.getElementById('ram-val').textContent = `${data.ram_percent}%`;
+                document.getElementById('ram-detail').textContent = `${data.ram_used_gb} / ${data.ram_total_gb} GB`;
+                document.getElementById('ram-bar').style.width = `${data.ram_percent}%`;
+
+                document.getElementById('disk-val').textContent = `${data.disk_percent}%`;
+                document.getElementById('disk-detail').textContent = `${data.disk_used_gb} / ${data.disk_total_gb} GB`;
+                document.getElementById('disk-bar').style.width = `${data.disk_percent}%`;
+
+                const servicesDiv = document.getElementById('services-list');
+                servicesDiv.innerHTML = Object.entries(data.services).map(([name, status]) => {
+                    const isRunning = status === 'RUNNING';
+                    const badge = isRunning
+                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                        : 'bg-rose-500/10 text-rose-400 border-rose-500/30';
+                    return `
+                        <div class="flex items-center justify-between p-3 rounded-lg bg-slate-950 border border-slate-800">
+                            <span class="font-mono text-sm">${name}.service</span>
+                            <span class="px-2.5 py-0.5 text-xs font-semibold rounded border ${badge}">${status}</span>
+                        </div>
+                    `;
+                }).join('');
+
+                const tbody = document.getElementById('endpoints-table');
+                tbody.innerHTML = data.endpoints.map(ep => {
+                    const statusBadge = ep.healthy
+                        ? `<span class="px-2 py-0.5 text-xs rounded bg-emerald-500/10 text-emerald-400">HTTP ${ep.status_code}</span>`
+                        : `<span class="px-2 py-0.5 text-xs rounded bg-rose-500/10 text-rose-400">${ep.status_code}</span>`;
+                    const latency = ep.latency_ms !== null ? `${ep.latency_ms} ms` : '-';
+                    return `
+                        <tr>
+                            <td class="py-3">
+                                <div class="font-medium">${ep.name}</div>
+                                <div class="text-xs text-slate-500 font-mono">${ep.url}</div>
+                            </td>
+                            <td class="py-3">${statusBadge}</td>
+                            <td class="py-3 text-right font-mono text-slate-300">${latency}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                const incidentDiv = document.getElementById('incident-list');
+                if (data.incidents && data.incidents.length > 0) {
+                    incidentDiv.innerHTML = data.incidents.map(inc => {
+                        const badge = inc.action === 'RECOVERED'
+                            ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                            : 'bg-rose-500/10 text-rose-400 border-rose-500/30';
+                        return `
+                            <div class="flex flex-col md:flex-row md:items-center justify-between p-3 rounded-lg bg-slate-950 border border-slate-800 gap-2">
+                                <div class="flex items-center gap-3">
+                                    <span class="font-mono text-xs text-slate-400">[${inc.time}]</span>
+                                    <span class="px-2 py-0.5 text-xs font-semibold rounded border ${badge}">${inc.action}</span>
+                                    <span class="font-mono text-slate-200">${inc.service}</span>
+                                </div>
+                                <span class="text-slate-400 text-xs">${inc.detail}</span>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        fetchMetrics();
+        setInterval(fetchMetrics, 3000);
+    </script>
+</body>
+</html>
